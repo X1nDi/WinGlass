@@ -404,8 +404,7 @@ fn visible_bounds(hwnd: HWND) -> Option<Rf> {
     sane(Rf::from_rect(r))
 }
 
-/// The animation target for an ordinary window. Maximized and fullscreen windows are
-/// restored directly so the shell or game can present them at their final size.
+/// Minimized windows keep their ordinary placement even when restoring maximized.
 fn restored_bounds(hwnd: HWND) -> Option<Rf> {
     use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
     use windows::Win32::UI::WindowsAndMessaging::{GWL_STYLE, GetWindowLongPtrW, IsZoomed, WS_CAPTION, WS_THICKFRAME};
@@ -418,18 +417,21 @@ fn restored_bounds(hwnd: HWND) -> Option<Rf> {
         if !GetMonitorInfoW(mon, &mut mi).as_bool() {
             return None;
         }
-        if wp.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0 || IsZoomed(hwnd).as_bool() {
-            return None;
-        }
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-        if style & WS_CAPTION.0 != WS_CAPTION.0 && style & WS_THICKFRAME.0 == 0 {
-            return None;
-        }
+        let borderless = style & WS_CAPTION.0 != WS_CAPTION.0 && style & WS_THICKFRAME.0 == 0;
+        let maximized = wp.flags.0 & WPF_RESTORETOMAXIMIZED.0 != 0 || IsZoomed(hwnd).as_bool();
         let (dx, dy) = ((mi.rcWork.left - mi.rcMonitor.left) as f32, (mi.rcWork.top - mi.rcMonitor.top) as f32);
         let r = Rf::from_rect(normal);
         let screen = Rf::from_rect(mi.rcMonitor);
-        if r.l + dx <= screen.l && r.t + dy <= screen.t && r.r + dx >= screen.r && r.b + dy >= screen.b {
-            return None;
+        let covers = r.l + dx <= screen.l && r.t + dy <= screen.t && r.r + dx >= screen.r && r.b + dy >= screen.b;
+        if borderless && (covers || maximized) {
+            return sane(screen);
+        }
+        if maximized {
+            return sane(Rf::from_rect(mi.rcWork));
+        }
+        if borderless || covers {
+            return sane(Rf { l: r.l + dx, t: r.t + dy, r: r.r + dx, b: r.b + dy });
         }
         // ≈7 px invisible resize border each side (left, right, bottom) on Windows 10/11.
         sane(Rf { l: r.l + dx + 7.0, t: r.t + dy, r: r.r + dx - 7.0, b: r.b + dy - 7.0 })

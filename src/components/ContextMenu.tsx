@@ -38,7 +38,7 @@ function MenuList(props: { items: MenuItem[]; onClose: () => void; style: CSSPro
     const height = item.submenu.length * 30 + 12;
     const side = r.right + width + 4 > window.innerWidth ? r.left - width - 4 : r.right + 4;
     const left = Math.max(8, Math.min(side, window.innerWidth - width - 8));
-    const top = Math.min(Math.max(8, r.top - 6), window.innerHeight - height - 8);
+    const top = Math.max(8, Math.min(r.top - 6, window.innerHeight - height - 8));
     setSubStyle({ left, top, width });
     setOpenSub(item.id);
   };
@@ -49,7 +49,7 @@ function MenuList(props: { items: MenuItem[]; onClose: () => void; style: CSSPro
         ref={listRef}
         role="menu"
         className="lb-menu lb-pop fixed z-[100] py-1.5"
-        style={{ ...style, color: "var(--lb-text)" }}
+        style={{ ...style, maxHeight: "calc(100vh - 16px)", overflowY: "auto", color: "var(--lb-text)" }}
         onContextMenu={(e) => e.preventDefault()}
       >
         {items.map((item) => (
@@ -113,7 +113,7 @@ export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; on
     const h = el.offsetHeight;
     const w = width;
     const left = Math.min(Math.max(8, x), window.innerWidth - w - 8);
-    const top = preferUp ? Math.max(8, y - h - 4) : Math.min(window.innerHeight - h - 8, y + 4);
+    const top = Math.max(8, Math.min(window.innerHeight - h - 8, preferUp ? y - h - 4 : y + 4));
     setStyle({ left, top, width: w });
   }, [x, y, preferUp, items, width]);
 

@@ -344,6 +344,15 @@ fn check_target(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+#[tauri::command]
+pub fn reveal_app(path: String) -> Result<(), String> {
+    if !app_search::is_local_path(&path) || path.contains('"') || !std::path::Path::new(&path).is_file() {
+        return Err("Expected a local application file".into());
+    }
+    check_target(&path)?;
+    apps_enum::shell_open("explorer.exe", Some(&format!(r#"/select,"{path}""#)))
+}
+
 /// Quick folders, https links and a small allow-list of Windows URI schemes.
 #[tauri::command]
 pub fn open_target(target: String) -> Result<(), String> {

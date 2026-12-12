@@ -116,6 +116,8 @@ export const ipc = {
   openFilesWith: (path: string, files: string[]) => invoke<void>("open_files_with", { path, files }),
   pinApp: (target: string) => changeStartPin("pin_app", target),
   unpinApp: (target: string) => changeStartPin("unpin_app", target),
+  canReveal: (path: string) => /^[a-z]:\\.*\.(exe|lnk|url)$/i.test(path),
+  revealApp: (path: string) => invoke<void>("reveal_app", { path }),
   openTarget: (target: string) => invoke<void>("open_target", { target }),
   searchInstalledApps: (query: string) => invoke<AppHit[]>("search_installed_apps", { query }),
 

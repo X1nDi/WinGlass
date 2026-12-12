@@ -319,6 +319,7 @@ function SystemMenuBody({ onClose, pinned, refreshPins }: {
       </div>
       {pinError && <p role="alert" className="text-[12px] lb-muted">{pinError}</p>}
       {pinMenu && <ContextMenu x={pinMenu.x} y={pinMenu.y} preferUp={settings?.position === "bottom"} onClose={() => setPinMenu(null)} items={[
+        { id: "location", label: t("apps.location"), disabled: !ipc.canReveal(pinMenu.target), onSelect: () => void ipc.revealApp(pinMenu.target).catch(e => setPinError(errorMessage(e))) },
         { id: "pin", icon: pinMenu.pinned ? PinOff : Pin, label: t(pinMenu.pinned ? "apps.unpin" : "apps.pin"), onSelect: () => void changePin() },
       ]} />}
 
@@ -497,7 +498,7 @@ export function WindowsButton() {
       >
         <WindowsGlyph size={18} />
       </button>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={MENU_WIDTH} surface={SURFACE} scrollToFit animate={false} testId="system-menu-popover">
+      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} width={MENU_WIDTH} surface={SURFACE} scrollToFit testId="system-menu-popover">
         {glass && <MenuGlass />}
         <div className="relative">
           <SystemMenuBody onClose={() => setOpen(false)} pinned={pinned} refreshPins={refreshPins} />

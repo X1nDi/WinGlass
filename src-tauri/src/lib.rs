@@ -199,6 +199,7 @@ pub fn run() {
             commands::open_files_with,
             commands::set_dock_icon_rects,
             commands::open_target,
+            commands::reveal_app,
             commands::search_installed_apps,
             commands::audio_state,
             commands::audio_set_volume,

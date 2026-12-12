@@ -3,6 +3,8 @@
 // screen edges, fullscreen slide-away, liquid-glass backdrop, and the right-click menu.
 
 import {
+  Activity,
+  FolderOpen,
   Languages,
   Layers,
   LayoutGrid,
@@ -471,6 +473,8 @@ export function DockContainer() {
           onSelect: () => void patchSettings((s) => ({ ...s, language: l.id })),
         })),
       },
+      { id: "taskmgr", label: t("menu.taskManager"), icon: Activity, separatorBefore: true, onSelect: () => void ipc.openWinxItem("taskmgr") },
+      { id: "explorer", label: t("menu.explorer"), icon: FolderOpen, onSelect: () => void ipc.openWinxItem("explorer") },
       { id: "automations", label: t("menu.automations"), icon: Zap, onSelect: () => openSettings("automations") },
       { id: "settings", label: t("menu.settings"), icon: SettingsIcon, onSelect: () => openSettings("general") },
       { id: "quit", label: t("menu.quit"), icon: Power, danger: true, separatorBefore: true, onSelect: () => void ipc.restoreTaskbarAndQuit() },

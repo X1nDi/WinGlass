@@ -6,7 +6,7 @@
 
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { AppWindow as AppWindowIcon, X } from "lucide-react";
+import { AppWindow as AppWindowIcon, FolderOpen, Activity, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import { Popover } from "../components/ui";
@@ -157,6 +157,9 @@ function AppButton(props: {
 
   const ctxItems: MenuItem[] = [
     { id: "open", label: running ? t("apps.newWindow") : t("apps.open"), icon: AppWindowIcon, disabled: !(app.exePath), onSelect: launch },
+    { id: "location", label: t("apps.location"), icon: FolderOpen, disabled: !ipc.canReveal(app.exePath ?? ""),
+      onSelect: () => void ipc.revealApp(app.exePath!).catch(e => onError(errorMessage(e))) },
+    { id: "taskmgr", label: t("menu.taskManager"), icon: Activity, onSelect: () => void ipc.openWinxItem("taskmgr").catch(e => onError(errorMessage(e))) },
     ...(running
       ? [{
           id: "close",
