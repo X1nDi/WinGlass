@@ -85,7 +85,10 @@ if ($action) {
 # applied the request, allowing the caller to show an actionable error instead of a false success.
 for ($attempt = 0; $attempt -lt 2; $attempt++) {
   Start-Sleep -Milliseconds 250
-  $found = Get-StartPins | ConvertFrom-Json | Where-Object {
+  # Windows PowerShell 5.1 emits the JSON array as one object. Enumerate
+  # individual pins before testing their target paths.
+  $pins = Get-StartPins | ConvertFrom-Json
+  $found = $pins | Where-Object {
     if ($_.target -ieq $Target) { return $true }
     if ($Target.EndsWith('.exe', [StringComparison]::OrdinalIgnoreCase) -and $_.target.EndsWith('.lnk', [StringComparison]::OrdinalIgnoreCase)) {
       $shortcut = Get-ShellItem $_.target
@@ -94,5 +97,8 @@ for ($attempt = 0; $attempt -lt 2; $attempt++) {
     return $false
   }
   if ($Pinned -eq (@($found).Count -gt 0)) { exit 0 }
+  if (!$Pinned -and $action -and $attempt -eq 0) {
+    $item.InvokeVerb('unpinfromstart')
+  }
 }
-throw 'Windows did not apply the Start-menu change. Open Start, find the app, then use its Pin to Start or Unpin from Start command.'
+throw 'Windows did not apply the Start-menu change.'

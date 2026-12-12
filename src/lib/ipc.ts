@@ -48,10 +48,39 @@ export function findStartPin(pins: StartPin[], target: string): StartPin | undef
   return pins.find((pin) => pin.target.toLowerCase() === path || pin.exe?.toLowerCase() === path);
 }
 
+const HIDDEN_START_PINS = "winglass:hidden-start-pins";
+
+function hiddenStartPins(): string[] {
+  try {
+    const keys: unknown = JSON.parse(localStorage.getItem(HIDDEN_START_PINS) ?? "[]");
+    return Array.isArray(keys) ? keys.filter(k => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+async function listStartPins(): Promise<StartPin[]> {
+  const pins = await invoke<StartPin[]>("list_start_pins");
+  const hidden = new Set(hiddenStartPins());
+  return pins.filter(pin => !hidden.has(pin.target.toLowerCase()));
+}
+
 async function changeStartPin(command: "pin_app" | "unpin_app", target: string): Promise<void> {
+  if (command === "pin_app" && hiddenStartPins().length) {
+    const pin = findStartPin(await invoke<StartPin[]>("list_start_pins"), target);
+    if (pin) {
+      localStorage.setItem(HIDDEN_START_PINS, JSON.stringify(hiddenStartPins().filter(k => k !== pin.target.toLowerCase())));
+      return;
+    }
+  }
   try {
     await invoke(command, { target });
   } catch (error) {
+    if (command === "unpin_app" && errorMessage(error) === "start-unpin-local") {
+      localStorage.setItem(HIDDEN_START_PINS, JSON.stringify([...new Set([...hiddenStartPins(), target.toLowerCase()])]));
+      void ipc.pushToast({ id: "local-unpin", kind: "system", title: t("apps.localUnpin") }).catch(() => undefined);
+      return;
+    }
     if (errorMessage(error) !== "start-pin-manual") throw error;
     const title = t(command === "pin_app" ? "apps.pin" : "apps.unpin");
     const subtitle = t("apps.pinInExplorer");
@@ -103,7 +132,7 @@ export const ipc = {
   setMenuBackdrop: (rect: [number, number, number, number] | null) => invoke<void>("set_menu_backdrop", { rect, cssWidth: window.innerWidth }),
 
   listApps: () => invoke<AppEntry[]>("list_apps"),
-  listStartPins: () => invoke<StartPin[]>("list_start_pins"),
+  listStartPins,
   nightLightState: () => invoke<boolean>("night_light_state"),
   setNightLight: (on: boolean) => invoke<boolean>("set_night_light", { on }),
   getAppIcon: (key: string) => invoke<string | null>("get_app_icon", { key }),

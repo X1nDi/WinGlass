@@ -441,6 +441,7 @@ const en = {
   "apps.closeWindow": "Close window",
   "apps.closeWindows": "Close all windows",
   "apps.pin": "Pin to Windows Start",
+  "apps.localUnpin": "Removed from WinGlass. Windows kept its own pin.",
   "apps.pinInExplorer": "Right-click the selected application in File Explorer and choose the Start pin or unpin command.",
   "apps.unpin": "Unpin from Windows Start",
 
@@ -1271,6 +1272,7 @@ const fr: Dictionary = {
   "apps.closeWindow": "Fermer la fenêtre",
   "apps.closeWindows": "Fermer toutes les fenêtres",
   "apps.pin": "Épingler à l’écran d’accueil Windows",
+  "apps.localUnpin": "Retiré de WinGlass. Windows conserve son épingle.",
   "apps.pinInExplorer": "Dans l’Explorateur, faites un clic droit sur l’application sélectionnée pour l’épingler ou la détacher du menu Démarrer.",
   "apps.unpin": "Désépingler de l’écran d’accueil Windows",
 
@@ -1983,6 +1985,7 @@ const it: PartialDictionary = {
 
 const ru: PartialDictionary = {
   ...en,
+  "apps.localUnpin": "Убрано из «Пуска» WinGlass. В системном меню Windows закрепление осталось.",
   "apps.pinInExplorer": "В Проводнике щёлкните выделенное приложение правой кнопкой и выберите закрепление или открепление в меню «Пуск».",
   "settings.macosWindowAnimation": "Анимация открытия и закрытия окон в стиле macOS",
   "settings.macosWindowAnimationHint": "Эффект «джинна» при сворачивании или восстановлении окна из дока. Выкл.: анимация Windows",

@@ -121,7 +121,14 @@ pub fn list_start_pins() -> Result<Vec<Pin>, String> {
 /// Request that Windows changes a Start-menu pin. The Explorer shell owns this operation, so the
 /// app only invokes its canonical context-menu verb and then re-reads the exported layout.
 pub fn set_start_pin(target: &str, pinned: bool) -> Result<(), String> {
+    let _export = START_EXPORT.lock();
     if let Err(error) = run_start_pins_script("Set", Some(target), Some(pinned)) {
+        // Never send the user to Explorer for an unpin. Reconcile against a fresh
+        // export before choosing a local-only removal in the WinGlass launcher.
+        if !pinned {
+            let still_pinned = read_start_pins()?.iter().any(|pin| pin.target.eq_ignore_ascii_case(target));
+            return if still_pinned { Err("start-unpin-local".into()) } else { Ok(()) };
+        }
         let target = target.to_owned();
         with_com(move || select_in_explorer(&target)).and_then(Result::ok).ok_or(error)?;
         return Err("start-pin-manual".into());
