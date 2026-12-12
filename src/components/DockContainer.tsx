@@ -182,7 +182,7 @@ export function DockContainer() {
   // Mode Clear: no bar surface (and no glass capture), every widget floats in its own capsule.
   const clear = settings?.clearMode ?? false;
   const glassTheme = theme.usesGlassShader && !clear;
-  const glass = glassTheme && settings?.showInCapture !== true;
+  const glass = glassTheme;
   const music = useAmbientColors(settings?.musicAmbiance ?? false);
   // Cover-art colours while music plays (Ambiance Musique), the chosen glass tint otherwise.
   const ambient = music.length > 0 ? music : (GLASS_TINTS[settings?.glassTint ?? "clear"] ?? GLASS_TINTS.clear);
@@ -240,7 +240,7 @@ export function DockContainer() {
       off();
       window.clearInterval(t);
     };
-  }, [glass, position, settings?.size]);
+  }, [glass, position, settings?.size, settings?.showInCapture]);
 
   // ------------------------------------------------------------ wheel -> horizontal scroll with inertia
 

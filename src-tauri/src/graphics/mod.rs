@@ -36,8 +36,8 @@ pub fn start(app: AppHandle) {
 }
 
 /// Enable the capture for the current theme / settings.
-pub fn configure(app: &AppHandle, liquid_glass: bool) {
-    dxgi_capture::set_enabled(app, liquid_glass);
+pub fn configure(app: &AppHandle, liquid_glass: bool, stream: bool) {
+    dxgi_capture::set_enabled(app, liquid_glass, stream);
 }
 
 /// Screen-space physical rect of the dock pill.

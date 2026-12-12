@@ -11,7 +11,7 @@
 //! * Full pause: while the theme is not liquid glass, or the dock is hidden behind a fullscreen
 //!   app, the duplication and D3D device are released and the thread parks on a condition
 //!   variable (0% CPU, 0% GPU) until something changes.
-//! * The dock window is excluded from capture (WDA_EXCLUDEFROMCAPTURE) while liquid glass is on,
+//! * Except in stream mode (adjacent sample), live glass excludes the dock from capture,
 //!   so the shader sees what is *behind* the dock rather than the dock itself. Before Windows 10
 //!   2004 (8.1, early 10) that flag acts as WDA_MONITOR (a black window in its own capture), so
 //!   nothing is captured there: the dock and Settings keep their frosted fallback surfaces.
@@ -50,6 +50,7 @@ use super::FrameBuffer;
 
 /// Last logged AcquireNextFrame failure code (0 = none), so a failing loop logs once.
 static LAST_ERROR: AtomicI32 = AtomicI32::new(0);
+static STREAM: AtomicBool = AtomicBool::new(false);
 static ENABLED: AtomicBool = AtomicBool::new(false);
 /// Dock hidden behind a fullscreen app: nothing to composite, so nothing to capture.
 static PAUSED: AtomicBool = AtomicBool::new(false);
@@ -151,6 +152,25 @@ pub fn set_panel(hwnd: isize, rect: Option<RECT>) {
     wake();
 }
 
+/// Screen recording and desktop duplication see the same surface. Move the entire
+/// blur kernel past the dock and its magnified icons to avoid recursive feedback.
+pub fn stream_rect(mut rect: RECT, edge: &str, scale: f64) -> RECT {
+    let gap = BLUR_MARGIN + (48.0 * scale).ceil() as i32;
+    let x = rect.right - rect.left + gap;
+    let y = rect.bottom - rect.top + gap;
+    let (dx, dy) = match edge {
+        "top" => (0, y),
+        "left" => (x, 0),
+        "right" => (-x, 0),
+        _ => (0, -y),
+    };
+    rect.left += dx;
+    rect.right += dx;
+    rect.top += dy;
+    rect.bottom += dy;
+    rect
+}
+
 /// Screen-space physical rect behind the dock pill.
 pub fn set_rect(rect: RECT) {
     let mut current = CAPTURE_RECT.lock();
@@ -178,7 +198,7 @@ fn apply_affinity() {
         return;
     }
     let hwnd = HWND(raw as *mut core::ffi::c_void);
-    let wanted = if ENABLED.load(Ordering::SeqCst) { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
+    let wanted = if ENABLED.load(Ordering::SeqCst) && !STREAM.load(Ordering::SeqCst) { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE };
     unsafe {
         let mut current = 0u32;
         if GetWindowDisplayAffinity(hwnd, &mut current).is_ok() && current == wanted.0 {
@@ -214,10 +234,11 @@ pub fn live_supported() -> bool {
 }
 
 /// Toggle capture and the dock's capture exclusion together.
-pub fn set_enabled(app: &AppHandle, enabled: bool) {
+pub fn set_enabled(app: &AppHandle, enabled: bool, stream: bool) {
+    let changed = STREAM.swap(stream, Ordering::SeqCst) != stream;
     let enabled = enabled && live_supported();
     let was = ENABLED.swap(enabled, Ordering::SeqCst);
-    if was == enabled {
+    if was == enabled && !changed {
         return;
     }
     FORCE_FULL.store(true, Ordering::SeqCst);
@@ -667,6 +688,20 @@ pub fn start(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn recording_samples_outside_the_pill_on_every_edge() {
+        let r = RECT { left: -500, top: 50, right: -200, bottom: 120 };
+        for edge in ["top", "bottom", "left", "right"] {
+            let sample = inflate(&stream_rect(r, edge, 1.5), BLUR_MARGIN);
+            assert!(match edge {
+                "top" => sample.top > r.bottom,
+                "bottom" => sample.bottom < r.top,
+                "left" => sample.left > r.right,
+                _ => sample.right < r.left,
+            });
+        }
+    }
+
     use super::*;
 
     #[test]

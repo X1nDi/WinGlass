@@ -61,8 +61,8 @@ pub fn update_settings(app: AppHandle, state: State<'_, AppState>, settings: Set
     crate::win32::genie::set_style(&settings.window_animation_style);
     crate::win32::genie::set_title_bar_hook(settings.macos_window_animation);
     crate::win32::os::set_eco_setting(settings.eco_mode);
-    if previous.uses_glass_capture() != settings.uses_glass_capture() {
-        graphics::configure(&app, settings.uses_glass_capture());
+    if previous.uses_glass_capture() != settings.uses_glass_capture() || previous.show_in_capture != settings.show_in_capture {
+        graphics::configure(&app, settings.uses_glass_capture(), settings.show_in_capture);
     }
     let providers_changed = serde_json::to_value(&previous.providers).ok() != serde_json::to_value(&settings.providers).ok();
     if previous.simulation != settings.simulation || providers_changed {
@@ -185,18 +185,26 @@ pub async fn toast_idle(app: AppHandle) {
 
 /// `rect` = pill bounds in physical px relative to the dock window.
 #[tauri::command]
-pub fn set_glass_rect(window: WebviewWindow, rect: HitRect) -> Result<(), String> {
+pub fn set_glass_rect(window: WebviewWindow, state: State<'_, AppState>, rect: HitRect) -> Result<(), String> {
     let raw = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
     let mut win = RECT::default();
     unsafe { GetWindowRect(HWND(raw as *mut core::ffi::c_void), &mut win) }.map_err(|e| e.to_string())?;
     let left = win.left + rect[0].round() as i32;
     let top = win.top + rect[1].round() as i32;
-    graphics::set_rect(RECT {
+    let pill = RECT {
         left,
         top,
         right: left + rect[2].round() as i32,
         bottom: top + rect[3].round() as i32,
-    });
+    };
+    let settings = state.settings.read();
+    let sample = if settings.show_in_capture {
+        let scale = crate::win32::os::dpi_for_window(HWND(raw as _)).max(96) as f64 / 96.0;
+        graphics::dxgi_capture::stream_rect(pill, &settings.position, scale)
+    } else {
+        pill
+    };
+    graphics::set_rect(sample);
     Ok(())
 }
 

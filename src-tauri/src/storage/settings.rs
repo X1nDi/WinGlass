@@ -345,7 +345,7 @@ impl Settings {
 
     /// The liquid-glass backdrop is captured only while the bar itself is drawn: Mode Clear removes it.
     pub fn uses_glass_capture(&self) -> bool {
-        matches!(self.theme.as_str(), "liquid-glass" | "matte-glass") && !self.clear_mode && !self.show_in_capture
+        matches!(self.theme.as_str(), "liquid-glass" | "matte-glass") && !self.clear_mode
     }
 
     /// Dock bar height in logical pixels for the size preset.
@@ -377,9 +377,9 @@ mod tests {
     }
 
     #[test]
-    fn capture_compatibility_uses_frosted_glass() {
+    fn stream_mode_keeps_live_glass() {
         let (settings, _) = Settings::parse(r#"{"theme":"liquid-glass","showInCapture":true}"#);
-        assert!(!settings.uses_glass_capture());
+        assert!(settings.uses_glass_capture());
     }
 
     #[test]
