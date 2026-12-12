@@ -41,6 +41,8 @@ import type {
 
 export type HitRect = [number, number, number, number];
 
+export const secondaryDock = new URLSearchParams(globalThis.location?.search).has("secondary");
+
 export function findStartPin(pins: StartPin[], target: string): StartPin | undefined {
   const path = target.toLowerCase();
   return pins.find((pin) => pin.target.toLowerCase() === path || pin.exe?.toLowerCase() === path);

@@ -28,6 +28,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import { availableMonitors, type Monitor as DisplayMonitor } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { BrandGlyph } from "./ui";
@@ -83,6 +84,8 @@ const SETTING_INDEX: Array<{ tab: Tab; label: TranslationKey; hint?: Translation
   { tab: "general", label: "settings.visibility", hint: "settings.autoHideDockHint" },
   { tab: "general", label: "settings.hideFullscreen", hint: "settings.hideFullscreenHint" },
   { tab: "general", label: "settings.macosWindowAnimation", hint: "settings.macosWindowAnimationHint" },
+  { tab: "general", label: "settings.monitor" },
+  { tab: "general", label: "settings.dockShortcut", hint: "settings.shortcutHint" },
   { tab: "general", label: "settings.launchAtLogin" },
   { tab: "general", label: "settings.ecoMode", hint: "settings.ecoModeHint" },
   { tab: "general", label: "settings.showInCapture", hint: "settings.showInCaptureHint" },
@@ -325,6 +328,23 @@ function RadialDial(props: { label: string; value: number; min: number; max: num
 
 function GeneralTab({ s }: { s: Settings }) {
   const { t, lang } = useI18n();
+  const [displays, setDisplays] = useState<DisplayMonitor[]>([]);
+  const [error, setError] = useState("");
+  const refreshDisplays = () => void availableMonitors().then(setDisplays).catch(e => setError(errorMessage(e)));
+  useEffect(refreshDisplays, []);
+  const bind = (dockShortcut: string) => {
+    setError("");
+    void patchSettings(x => ({ ...x, dockShortcut })).catch(() => setError(t("settings.shortcutError")));
+  };
+  const record = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "Escape") { e.currentTarget.blur(); return; }
+    if (e.key === "Tab" || e.repeat || e.metaKey || !(e.ctrlKey || e.altKey)) return;
+    const key = e.code.match(/^(?:Key|Digit)([A-Z0-9])$/)?.[1];
+    if (!key) return;
+    e.preventDefault();
+    e.stopPropagation();
+    bind([e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", key].filter(Boolean).join("+"));
+  };
   const taskbarOptions: Array<{ value: TaskbarMode; label: string }> = [
     { value: "auto_hide", label: t("settings.taskbar.autoHide") },
     { value: "completely_hidden", label: t("settings.taskbar.hidden") },
@@ -345,6 +365,26 @@ function GeneralTab({ s }: { s: Settings }) {
             onChange={(position) => void ipc.setDockPosition(position)}
           />
         </Row>
+        <Row label={t("settings.monitor")}>
+          <select className="lb-focus max-w-full rounded-xl px-2 py-1 text-[12px]" style={{ colorScheme: "light" }}
+            aria-label={t("settings.monitor")} value={s.monitor ?? ""} onFocus={refreshDisplays}
+            onChange={e => { const monitor = e.target.value || null; update(x => ({ ...x, monitor })); }}>
+            <option value="">{t("settings.primaryMonitor")}</option>
+            <option value="active">{t("settings.activeMonitor")}</option>
+            <option value="all">{t("settings.allMonitors")}</option>
+            {displays.map(m => m.name && <option key={m.name} value={m.name}>{m.name.split("\\").pop()} · {m.size.width}×{m.size.height}</option>)}
+            {s.monitor && !["all", "active"].includes(s.monitor) && !displays.some(m => m.name === s.monitor) &&
+              <option value={s.monitor} disabled>{s.monitor}</option>}
+          </select>
+        </Row>
+        <Row label={t("settings.dockShortcut")} hint={t("settings.shortcutHint")}>
+          <div className="flex items-center gap-1">
+            <button type="button" className="lb-focus rounded-xl bg-[var(--lb-track)] px-2 py-1 text-xs" onKeyDown={record}
+              onClick={e => e.currentTarget.focus()}>{s.dockShortcut || t("settings.recordShortcut")}</button>
+            {s.dockShortcut && <button className="lb-focus p-1" aria-label={t("settings.clearShortcut")} onClick={() => bind("")}><X size={14} /></button>}
+          </div>
+        </Row>
+        {error && <div role="alert" className="text-xs text-[var(--lb-red)]">{error}</div>}
         <Row label={t("settings.visibility")} hint={t("settings.autoHideDockHint")}>
           <Segmented
             value={s.autoHideDock ? "auto" : "always"}
@@ -370,7 +410,7 @@ function GeneralTab({ s }: { s: Settings }) {
           <MotionPresets s={s} withNone />
         </div>
         <Row label={t("settings.launchAtLogin")}>
-          <Toggle label={t("settings.launchAtLogin")} checked={s.launchAtLogin} onChange={(v) => update((x) => ({ ...x, launchAtLogin: v }))} />
+          <Toggle label={t("settings.launchAtLogin")} checked={s.launchAtLogin} onChange={v => { setError(""); void patchSettings(x => ({ ...x, launchAtLogin: v })).catch(e => setError(errorMessage(e))); }} />
         </Row>
         <Row label={t("settings.ecoMode")} hint={t("settings.ecoModeHint")}>
           <Toggle label={t("settings.ecoMode")} checked={s.ecoMode} onChange={(v) => update((x) => ({ ...x, ecoMode: v }))} />

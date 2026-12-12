@@ -43,6 +43,7 @@ pub fn restore_and_quit(app: &AppHandle, reason: &str) {
 /// Emergency hotkey: native taskbar back, persist "native" mode, dock re-centered on primary/bottom.
 fn emergency_restore(app: &AppHandle) {
     taskbar::restore();
+    window_manager::reveal_dock();
     let state = app.state::<AppState>();
     {
         let mut settings = state.settings.write();
@@ -308,9 +309,11 @@ pub fn run() {
             });
 
             let sentinel_handle = handle.clone();
-            sentinel::start(Box::new(move |event| match event {
+            sentinel::start(settings.dock_shortcut.clone(), Box::new(move |event| match event {
                 SentinelEvent::EmergencyRestore => emergency_restore(&sentinel_handle),
+                SentinelEvent::ToggleDock => window_manager::toggle_dock(),
                 SentinelEvent::ToggleStart => {
+                    window_manager::reveal_dock();
                     if let Some(dock) = sentinel_handle.get_webview_window("dock") {
                         let handle = sentinel_handle.clone();
                         let _ = sentinel_handle.run_on_main_thread(move || {
@@ -327,12 +330,12 @@ pub fn run() {
                 SentinelEvent::CloseRequested => restore_and_quit(&sentinel_handle, "WM_CLOSE on the sentinel (graceful taskkill)"),
                 SentinelEvent::TaskbarRecreated => taskbar::reapply(),
                 SentinelEvent::DevicesChanged => {
-                    let _ = sentinel_handle.emit_to("dock", "usb:changed", ());
+                    let _ = sentinel_handle.emit("usb:changed", ());
                 }
                 SentinelEvent::ForegroundChanged(hwnd) => {
                     // Alt+Tab / Win key out of a fullscreen game: re-evaluate the dock right now.
                     window_manager::notify_foreground_changed();
-                    let _ = sentinel_handle.emit_to("dock", "apps:foreground", hwnd as i64);
+                    let _ = sentinel_handle.emit("apps:foreground", hwnd as i64);
                 }
             }));
 

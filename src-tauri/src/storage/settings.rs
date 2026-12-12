@@ -178,6 +178,7 @@ pub struct Settings {
     pub size: String,
     pub position: String,
     pub monitor: Option<String>,
+    pub dock_shortcut: String,
     pub taskbar_mode: String,
     pub hide_on_fullscreen: bool,
     /// While a fullscreen app has the dock hidden, a cursor resting still at the docked edge (no
@@ -238,6 +239,7 @@ impl Default for Settings {
             size: "medium".into(),
             position: "bottom".into(),
             monitor: None,
+            dock_shortcut: String::new(),
             taskbar_mode: "completely_hidden".into(),
             hide_on_fullscreen: true,
             fullscreen_dwell_reveal: false,

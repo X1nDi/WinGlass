@@ -4,6 +4,7 @@
   "description": "Capability for all winglass windows",
   "windows": [
     "dock",
+    "dock-extra-*",
     "toast",
     "picker",
     "settings",

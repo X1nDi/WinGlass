@@ -16,12 +16,12 @@ use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY,
-    MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, SendInput,
+    HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, SendInput,
     UnregisterHotKey, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EVENT_SYSTEM_FOREGROUND, GetMessageW,
-    MSG, RegisterClassW, RegisterWindowMessageW, TranslateMessage, WINEVENT_OUTOFCONTEXT,
+    MSG, SendMessageTimeoutW, SMTO_ABORTIFHUNG, RegisterClassW, RegisterWindowMessageW, TranslateMessage, WINEVENT_OUTOFCONTEXT,
     WINEVENT_SKIPOWNPROCESS, WM_ENDSESSION, WM_HOTKEY, WM_QUERYENDSESSION, WNDCLASSW,
     WM_CLOSE, WS_EX_TOOLWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, LWA_ALPHA,
     SetLayeredWindowAttributes, ShowWindow, SW_SHOWNOACTIVATE, DestroyWindow, PostThreadMessageW, WM_QUIT, WM_DEVICECHANGE,
@@ -37,6 +37,56 @@ use windows::core::w;
 use super::taskbar;
 
 pub const HOTKEY_RESTORE_ID: i32 = 0x4C42; // "LB"
+const WM_BIND_DOCK: u32 = WM_APP + 2;
+const DOCK_KEY: i32 = HOTKEY_RESTORE_ID + 1;
+static SENTINEL: AtomicIsize = AtomicIsize::new(0);
+
+fn parse_shortcut(value: &str) -> Option<(u32, u32)> {
+    if value.is_empty() { return Some((0, 0)); }
+    let (keys, letter) = value.rsplit_once('+')?;
+    let [key @ (b'A'..=b'Z' | b'0'..=b'9')] = letter.as_bytes() else { return None };
+    let mut modifiers = MOD_NOREPEAT;
+    for name in keys.split('+') {
+        let flag = match name {
+            "Ctrl" => MOD_CONTROL,
+            "Alt" => MOD_ALT,
+            "Shift" => MOD_SHIFT,
+            _ => return None,
+        };
+        if modifiers.contains(flag) { return None; }
+        modifiers |= flag;
+    }
+    if modifiers.0 & (MOD_CONTROL | MOD_ALT).0 == 0
+        || (*key == b'R' && modifiers.contains(MOD_CONTROL | MOD_ALT | MOD_SHIFT)) {
+        return None;
+    }
+    Some((modifiers.0, *key as u32))
+}
+
+pub fn bind_dock(value: &str) -> Result<(), String> {
+    let (flags, key) = parse_shortcut(value).ok_or("Invalid shortcut")?;
+    let hwnd = HWND(SENTINEL.load(Ordering::Acquire) as _);
+    if hwnd.is_invalid() { return Err("Shortcut service unavailable".into()); }
+    let mut accepted = 0;
+    let sent = unsafe {
+        SendMessageTimeoutW(hwnd, WM_BIND_DOCK, WPARAM(flags as usize), LPARAM(key as isize),
+            SMTO_ABORTIFHUNG, 1000, Some(&mut accepted))
+    };
+    if sent.0 == 0 || accepted == 0 {
+        return Err("Shortcut unavailable".into());
+    }
+    Ok(())
+}
+
+#[test]
+fn dock_shortcuts_protect_the_emergency_chord() {
+    assert_eq!(parse_shortcut(""), Some((0, 0)));
+    assert!(parse_shortcut("Alt+Shift+D").is_some());
+    for bad in ["Shift+A", "R", "Ctrl+Alt+Shift+R", "Ctrl+Ctrl+K", "Ctrl+AB"] {
+        assert!(parse_shortcut(bad).is_none());
+    }
+}
+
 const WM_OPEN_START: u32 = WM_APP + 1;
 const START_KEY_INPUT: usize = 0x57474C53;
 static START_READY: AtomicBool = AtomicBool::new(false);
@@ -48,6 +98,7 @@ pub fn enable_start_key() {
 #[derive(Debug, Clone, Copy)]
 pub enum SentinelEvent {
     EmergencyRestore,
+    ToggleDock,
     ToggleStart,
     SessionEnding,
     /// WM_CLOSE (e.g. a graceful `taskkill`): restore and quit the whole app.
@@ -80,6 +131,24 @@ fn dispatch(event: SentinelEvent) {
 
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
+        WM_BIND_DOCK => {
+            // Reserve the new combination before releasing the old one.
+            thread_local! { static ACTIVE: Cell<i32> = const { Cell::new(0) }; }
+            ACTIVE.with(|active| {
+                let old = active.get();
+                let next = if old == DOCK_KEY { DOCK_KEY + 1 } else { DOCK_KEY };
+                if lparam.0 != 0 && unsafe { RegisterHotKey(Some(hwnd), next, HOT_KEY_MODIFIERS(wparam.0 as u32), lparam.0 as u32) }.is_err() {
+                    return LRESULT(0);
+                }
+                if old != 0 { let _ = unsafe { UnregisterHotKey(Some(hwnd), old) }; }
+                active.set(if lparam.0 == 0 { 0 } else { next });
+                LRESULT(1)
+            })
+        }
+        WM_HOTKEY if [DOCK_KEY, DOCK_KEY + 1].contains(&(wparam.0 as i32)) => {
+            dispatch(SentinelEvent::ToggleDock);
+            LRESULT(0)
+        }
         WM_HOTKEY if wparam.0 as i32 == HOTKEY_RESTORE_ID => {
             taskbar::restore();
             dispatch(SentinelEvent::EmergencyRestore);
@@ -302,11 +371,11 @@ fn start_keyboard_hook() {
 
 /// Spawn the sentinel thread. If the hotkey is already owned by another program the failure is
 /// logged and the rest of the sentinel (session-end + Explorer restart handling) still runs.
-pub fn start(callback: Callback) {
+pub fn start(shortcut: String, callback: Callback) {
     let _ = CALLBACK.set(callback);
     std::thread::Builder::new()
         .name("winglass-sentinel".into())
-        .spawn(|| unsafe {
+        .spawn(move || unsafe {
             let instance = GetModuleHandleW(None).unwrap_or_default();
             let class_name = w!("WinGlassSentinelWindow");
             let wc = WNDCLASSW {
@@ -367,6 +436,10 @@ pub fn start(callback: Callback) {
                 WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
             );
             THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+            SENTINEL.store(hwnd.0 as isize, Ordering::Release);
+            if !shortcut.is_empty() && bind_dock(&shortcut).is_err() {
+                eprintln!("[winglass] dock shortcut unavailable");
+            }
             start_keyboard_hook();
 
             let mut msg = MSG::default();

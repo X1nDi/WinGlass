@@ -43,17 +43,31 @@ pub fn get_settings(state: State<'_, AppState>) -> Settings {
 #[tauri::command]
 pub fn update_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings, String> {
     let previous = state.settings.read().clone();
-    settings.save(&state.db)?;
+    let shortcut_changed = previous.dock_shortcut != settings.dock_shortcut;
+    let login_changed = previous.launch_at_login != settings.launch_at_login;
+    if shortcut_changed {
+        crate::win32::sentinel::bind_dock(&settings.dock_shortcut)?;
+    }
+    let save = || {
+        if login_changed {
+            crate::win32::set_launch_at_login(settings.launch_at_login)?;
+        }
+        settings.save(&state.db).inspect_err(|_| {
+            if login_changed { let _ = crate::win32::set_launch_at_login(previous.launch_at_login); }
+        })
+    };
+    if let Err(err) = save() {
+        if shortcut_changed { let _ = crate::win32::sentinel::bind_dock(&previous.dock_shortcut); }
+        return Err(err);
+    }
     *state.settings.write() = settings.clone();
+    if shortcut_changed { window_manager::reveal_dock(); }
 
     if previous.taskbar_mode != settings.taskbar_mode {
         taskbar::apply(TaskbarMode::parse(&settings.taskbar_mode));
     }
     if previous.position != settings.position || previous.size != settings.size || previous.monitor != settings.monitor {
         window_manager::relayout_and_broadcast(&app);
-    }
-    if previous.launch_at_login != settings.launch_at_login {
-        crate::win32::set_launch_at_login(settings.launch_at_login)?;
     }
     if previous.language != settings.language {
         crate::refresh_tray_language(&app, &settings.language);

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { bus } from "./EventBus";
-import { ipc, subscribe } from "../lib/ipc";
+import { ipc, secondaryDock, subscribe } from "../lib/ipc";
 import { startTimeFormatted } from "../lib/format";
 import { normalizeLang, setActiveLang } from "../i18n";
 import type {
@@ -171,7 +171,7 @@ export function startHub(options: { calendarTicks?: boolean } = {}): () => void 
   };
   cleanups.push(
     subscribe("dock:fullscreen", (v) => {
-      fullscreenApp = v;
+      fullscreenApp = !secondaryDock && v;
       applyHidden();
     }),
   );

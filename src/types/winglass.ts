@@ -94,6 +94,7 @@ export interface Settings {
   size: SizePreset;
   position: DockPosition;
   monitor: string | null;
+  dockShortcut: string;
   taskbarMode: TaskbarMode;
   hideOnFullscreen: boolean;
   /** Over a fullscreen app, a still cursor resting 650 ms at the docked edge peeks the dock (off by default). */

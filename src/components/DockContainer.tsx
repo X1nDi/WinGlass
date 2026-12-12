@@ -32,7 +32,7 @@ import { LANGUAGES, useI18n } from "../i18n";
 import { pushCapture, useHitRegion } from "../lib/hitRegions";
 import { GLASS_BULGE, MAG_HEADROOM, attachMagnifier } from "../lib/magnify";
 import { patchSettings, useSettings } from "../lib/hooks";
-import { broadcast, ipc, subscribe } from "../lib/ipc";
+import { broadcast, ipc, secondaryDock, subscribe } from "../lib/ipc";
 import { setMiniPlayerSpot } from "../widgets/MediaController";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { clamp } from "../lib/format";
@@ -182,7 +182,7 @@ export function DockContainer() {
   // Mode Clear: no bar surface (and no glass capture), every widget floats in its own capsule.
   const clear = settings?.clearMode ?? false;
   const glassTheme = theme.usesGlassShader && !clear;
-  const glass = glassTheme;
+  const glass = glassTheme && !secondaryDock;
   const music = useAmbientColors(settings?.musicAmbiance ?? false);
   // Cover-art colours while music plays (Ambiance Musique), the chosen glass tint otherwise.
   const ambient = music.length > 0 ? music : (GLASS_TINTS[settings?.glassTint ?? "clear"] ?? GLASS_TINTS.clear);
@@ -208,7 +208,7 @@ export function DockContainer() {
       if (!stored) void ipc.saveLayout(clean);
     });
     return subscribe("layout:changed", ({ source, layout: next }) => {
-      if (source !== "dock") setLayout(sanitizeLayout(next));
+      if (source !== getCurrentWindow().label) setLayout(sanitizeLayout(next));
     });
   }, []);
 

@@ -10,7 +10,7 @@ import { I18nProvider, normalizeLang } from "./i18n";
 import { isMiniPlayerDetached, MiniPlayer } from "./widgets/MediaController";
 import { useSettings } from "./lib/hooks";
 import { setTimeFormat } from "./lib/format";
-import { broadcast, ipc, subscribe } from "./lib/ipc";
+import { broadcast, ipc, secondaryDock, subscribe } from "./lib/ipc";
 
 // One chunk per window: each WebView2 renderer parses and keeps only the code it shows (the toast
 // window no longer carries Settings, the widget registry or the motion studio).
@@ -109,7 +109,7 @@ function WindowContent({ kind }: { kind: WindowKind }) {
     case "motion":
       return <MotionVideoStudio />;
     default:
-      return <DockWindow />;
+      return secondaryDock ? <PlainWindow><DockContainer /></PlainWindow> : <DockWindow />;
   }
 }
 

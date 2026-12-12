@@ -58,7 +58,12 @@ export async function patchSettings(mutate: (s: Settings) => Settings): Promise<
   const current = getHub().settings ?? (await ipc.getSettings());
   const next = mutate(structuredClone(current));
   setHub({ settings: next });
-  return ipc.updateSettings(next);
+  try {
+    return await ipc.updateSettings(next);
+  } catch (error) {
+    if (getHub().settings === next) setHub({ settings: current });
+    throw error;
+  }
 }
 
 export interface ProviderView<T> {

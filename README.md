@@ -12,7 +12,7 @@ Pinned and open apps, built-in search, music, calendar, AI usage, system stats, 
 
 ## Install
 
-Download `WinGlass_<version>_x64-setup.exe` from the latest [release](https://github.com/Ayoub-Yone/WinGlass/releases/latest).
+Download `WinGlass_<version>_x64-setup.exe` from the latest [release](https://github.com/X1nDi/WinGlass/releases/latest).
 The app is not signed: when SmartScreen warns you, click **More info**, then **Run anyway**.
 
 Supported systems (x64):
@@ -31,8 +31,11 @@ Get-FileHash .\WinGlass_*_x64-setup.exe -Algorithm SHA256
 ## Good to know
 
 - **Ctrl + Alt + Shift + R** restores the Windows taskbar at any time (also: right-click the dock › "Restore and quit").
-- **Hide the dock automatically** (Settings › Dock): the bar hides when the cursor moves away and comes back at the bottom edge of any screen.
-- This fork is updated by installing a newer local build.
+- In **Settings › General**, choose a specific monitor, follow the pointer or show the dock on all monitors. Additional docks use a frosted background. Auto-hide follows the selected edge.
+- To set a global show/hide shortcut, focus **Set shortcut** and press Ctrl or Alt with a letter or digit. Shift is optional. Clear it with ×. **Launch at sign-in** controls startup for your Windows account.
+- **Show dock in screenshots and streams** keeps the Liquid Glass shader running. For screen capture it samples a strip beside the dock to avoid a recursive image.
+- Right-click the dock for Task Manager or File Explorer. Right-click a desktop app for **Open file location**.
+- To update this fork, run the installer from its latest release.
 - No telemetry. Your data stays in `%APPDATA%\winglass`.
 - The app's interface is in English, French and 10 other languages (Settings › General).
 

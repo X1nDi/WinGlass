@@ -13,7 +13,7 @@ import { Popover } from "../components/ui";
 import { WindowPreviewCard } from "../components/WindowPreviewCard";
 import { getHub, useHub } from "../engine/DataHub";
 import { useI18n } from "../i18n";
-import { errorMessage, ipc, subscribe } from "../lib/ipc";
+import { errorMessage, ipc, secondaryDock, subscribe } from "../lib/ipc";
 import { usePreview, useSettings } from "../lib/hooks";
 import type { AppEntry, WidgetProps } from "../types/winglass";
 
@@ -294,7 +294,7 @@ export function PinnedRunningApps({ preview: previewProp }: WidgetProps) {
   const sentIcons = useRef("");
   const genie = useSettings()?.macosWindowAnimation !== false;
   useEffect(() => {
-    if (preview) return;
+    if (preview || secondaryDock) return;
     let alive = true;
     void getCurrentWindow()
       .innerPosition()

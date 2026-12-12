@@ -32,7 +32,7 @@ import { PanelBackdrop, type BackdropState } from "./PanelBackdrop";
 import { Popover, openSettings } from "./ui";
 import { useI18n } from "../i18n";
 import { patchSettings, useSettings } from "../lib/hooks";
-import { errorMessage, findStartPin, ipc, subscribe } from "../lib/ipc";
+import { errorMessage, findStartPin, ipc, secondaryDock, subscribe } from "../lib/ipc";
 import { useRadios } from "../widgets/SystemWidgets";
 import { THEMES } from "../engine/ThemeEngine";
 import type { AppHit, StartPin } from "../types/winglass";
@@ -462,7 +462,7 @@ export function WindowsButton() {
   const pinRequest = useRef<Promise<void> | null>(null);
   const ref = useRef<HTMLButtonElement | null>(null);
   const settings = useSettings();
-  const glass = settings?.showInCapture === false && !settings.clearMode && (THEMES[settings.theme]?.usesGlassShader ?? false);
+  const glass = !secondaryDock && settings?.showInCapture === false && !settings.clearMode && (THEMES[settings.theme]?.usesGlassShader ?? false);
   const refreshPins = () => {
     if (!pinRequest.current) {
       pinRequest.current = ipc.listStartPins().then((pins) => {
