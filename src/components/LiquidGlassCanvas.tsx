@@ -690,8 +690,8 @@ function cssRgb(css: string): [number, number, number] {
  * (Ambiance Musique, up to 3 colours), or empty for neutral white highlights. `tintFill` (0..1) also
  * fills the whole body with that palette: 1 for a chosen glass tint, 0 for the softer music glow.
  */
-export function LiquidGlassCanvas(props: { radius: number; frost: FrostPreset; ambient: string[]; tintFill?: number; onActiveChange: (active: boolean) => void }) {
-  const { radius, frost, ambient, onActiveChange } = props;
+export function LiquidGlassCanvas(props: { stream?: boolean; radius: number; frost: FrostPreset; ambient: string[]; tintFill?: number; onActiveChange: (active: boolean) => void }) {
+  const { radius, frost, ambient, onActiveChange, stream = false } = props;
   const tintFill = props.tintFill ?? 0;
   const ambientRef = useRef<number[] | null>(null);
   const tintRef = useRef(tintFill);
@@ -832,18 +832,26 @@ export function LiquidGlassCanvas(props: { radius: number; frost: FrostPreset; a
       if (hasFrame) scheduleDraw();
     });
 
-    const off = subscribe("glass:frame", (seq) => {
+    const off = stream ? undefined : subscribe("glass:frame", (seq) => {
       wanted = seq;
       void pull();
     });
-    // Pick up a frame captured before this component mounted.
-    wanted = Number.MAX_SAFE_INTEGER;
-    void pull();
+    if (stream) {
+      // Windows composites the desktop through the translucent canvas. Only the
+      // material, rim and hover effects come from WebGL, never a desktop copy.
+      const neutral = new Uint8Array(32 * 32 * 4);
+      for (let i = 0; i < neutral.length; i += 4) neutral.set([48, 40, 36, 255], i);
+      renderer.upload(32, 32, neutral, [0, 0, 32, 32]);
+      scheduleDraw();
+    } else {
+      wanted = Number.MAX_SAFE_INTEGER;
+      void pull();
+    }
 
     return () => {
       disposed = true;
       redraw.current = null;
-      off();
+      off?.();
       offHover();
       ro.disconnect();
       if (raf) cancelAnimationFrame(raf);
@@ -853,7 +861,7 @@ export function LiquidGlassCanvas(props: { radius: number; frost: FrostPreset; a
       if (host) delete host.dataset.glassBright;
       activeCb.current(false);
     };
-  }, []);
+  }, [stream]);
 
   // Slider / theme / radius / ambient changes re-composite the frame already on the GPU.
   useEffect(() => {
@@ -867,7 +875,7 @@ export function LiquidGlassCanvas(props: { radius: number; frost: FrostPreset; a
     <canvas
       ref={canvasRef}
       className="pointer-events-none absolute"
-      style={{ left: -1 - PAD, top: -1 - PAD, width: `calc(100% + ${2 + 2 * PAD}px)`, height: `calc(100% + ${2 + 2 * PAD}px)` }}
+      style={{ opacity: stream ? 0.58 : 1, left: -1 - PAD, top: -1 - PAD, width: `calc(100% + ${2 + 2 * PAD}px)`, height: `calc(100% + ${2 + 2 * PAD}px)` }}
       aria-hidden
     />
   );

@@ -31,9 +31,9 @@ Get-FileHash .\WinGlass_*_x64-setup.exe -Algorithm SHA256
 ## Good to know
 
 - **Ctrl + Alt + Shift + R** restores the Windows taskbar at any time (also: right-click the dock › "Restore and quit").
-- In **Settings › General**, choose a specific monitor, follow the pointer or show the dock on all monitors. Additional docks use a frosted background. Auto-hide follows the selected edge.
+- In **Settings › General**, choose a specific monitor, follow the pointer or show the dock on all monitors. Each dock samples its own display when live refraction is enabled. Auto-hide follows the selected edge.
 - To set a global show/hide shortcut, focus **Set shortcut** and press Ctrl or Alt with a letter or digit. Shift is optional. Clear it with ×. **Launch at sign-in** controls startup for your Windows account.
-- **Show dock in screenshots and streams** keeps the Liquid Glass shader running. For screen capture it samples a strip beside the dock to avoid a recursive image.
+- **Show dock in screenshots and streams** keeps the Liquid Glass shader running. Windows composites the desktop directly through the animated glass surface, without desktop refraction.
 - Right-click the dock for Task Manager or File Explorer. Right-click a desktop app for **Open file location**.
 - To update this fork, run the installer from its latest release.
 - No telemetry. Your data stays in `%APPDATA%\winglass`.

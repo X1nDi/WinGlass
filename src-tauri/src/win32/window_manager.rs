@@ -1211,6 +1211,9 @@ fn sync_displays(app: &AppHandle) {
                     let result = WebviewWindowBuilder::from_config(app, &config).and_then(|b| b.build());
                     let Ok(dock) = result else { eprintln!("[winglass] failed to create secondary dock"); continue };
                     prepare_overlay(&dock);
+                    if let Ok(hwnd) = dock.hwnd() {
+                        graphics::dxgi_capture::attach(app, dock.label(), hwnd.0 as isize);
+                    }
                     dock
                 }
             };
@@ -1221,6 +1224,7 @@ fn sync_displays(app: &AppHandle) {
         }
     }
     for (label, dock) in stale {
+        graphics::dxgi_capture::detach(&label);
         let _ = dock.destroy();
         HIT_REGIONS.lock().remove(&label);
         OVERLAY_READY.lock().retain(|l| l != &label);
@@ -1308,7 +1312,9 @@ pub fn start_fullscreen_watch(app: AppHandle) {
                         for (label, extra) in app.webview_windows() {
                             if !label.starts_with("dock-extra-") { continue; }
                             let Ok(hwnd) = extra.hwnd() else { continue };
-                            if enabled && fullscreen_in_front(HWND(hwnd.0 as _)) {
+                            let covered = enabled && fullscreen_in_front(HWND(hwnd.0 as _));
+                            graphics::dxgi_capture::pause_source(&label, covered || auto.is_hidden());
+                            if covered {
                                 hide_overlay(&extra);
                                 hidden_extras.insert(label);
                             } else if hidden_extras.remove(&label) || foreground_changed {

@@ -36,13 +36,13 @@ pub fn start(app: AppHandle) {
 }
 
 /// Enable the capture for the current theme / settings.
-pub fn configure(app: &AppHandle, liquid_glass: bool, stream: bool) {
-    dxgi_capture::set_enabled(app, liquid_glass, stream);
+pub fn configure(app: &AppHandle, liquid_glass: bool) {
+    dxgi_capture::set_enabled(app, liquid_glass);
 }
 
 /// Screen-space physical rect of the dock pill.
-pub fn set_rect(rect: RECT) {
-    dxgi_capture::set_rect(rect);
+pub fn set_rect(label: &str, rect: RECT) {
+    dxgi_capture::set_rect(label, rect);
 }
 
 /// Track the Settings window (excluded from capture, captured behind); `None` once it is destroyed.
@@ -67,7 +67,7 @@ pub fn status() -> String {
 /// The body is the only per-response allocation (the scheme handler must own what it returns).
 /// `panel`: the Settings window's frame: half resolution, RGBA, `X-Inner` = the captured area inside
 /// the window (half-resolution px), `X-Lum` = its mean relative luminance.
-pub fn capture_response(panel: bool) -> Response<Vec<u8>> {
+pub fn capture_response(label: &str, panel: bool) -> Response<Vec<u8>> {
     let builder = || {
         Response::builder()
             .header("Access-Control-Allow-Origin", "*")
@@ -86,7 +86,7 @@ pub fn capture_response(panel: bool) -> Response<Vec<u8>> {
             .header("X-Lum", format!("{:.4}", frame.lum))
             .body(frame.bgra.clone())
     };
-    let frame = if panel { dxgi_capture::with_panel(respond) } else { dxgi_capture::with_latest(respond) };
+    let frame = if panel { dxgi_capture::with_panel(respond) } else { dxgi_capture::with_latest(label, respond) };
     let response = frame
         .unwrap_or_else(|| builder().status(StatusCode::NO_CONTENT).body(Vec::new()));
     response.unwrap_or_else(|_| Response::new(Vec::new()))

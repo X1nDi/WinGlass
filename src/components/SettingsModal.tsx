@@ -332,17 +332,23 @@ function GeneralTab({ s }: { s: Settings }) {
   const [error, setError] = useState("");
   const refreshDisplays = () => void availableMonitors().then(setDisplays).catch(e => setError(errorMessage(e)));
   useEffect(refreshDisplays, []);
+  const [recording, setRecording] = useState(false);
   const bind = (dockShortcut: string) => {
     setError("");
     void patchSettings(x => ({ ...x, dockShortcut })).catch(() => setError(t("settings.shortcutError")));
   };
   const record = (e: ReactKeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "Escape") { e.currentTarget.blur(); return; }
-    if (e.key === "Tab" || e.repeat || e.metaKey || !(e.ctrlKey || e.altKey)) return;
-    const key = e.code.match(/^(?:Key|Digit)([A-Z0-9])$/)?.[1];
-    if (!key) return;
+    if (!recording || e.key === "Tab") return;
     e.preventDefault();
     e.stopPropagation();
+    if (e.key === "Escape") { setRecording(false); setError(""); return; }
+    if (e.repeat || ["Control", "Alt", "Shift"].includes(e.key)) return;
+    const key = e.code.match(/^(?:Key|Digit)([A-Z0-9])$/)?.[1];
+    if (!key || e.metaKey || !(e.ctrlKey || e.altKey)) {
+      setError(t("settings.shortcutHint"));
+      return;
+    }
+    setRecording(false);
     bind([e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", key].filter(Boolean).join("+"));
   };
   const taskbarOptions: Array<{ value: TaskbarMode; label: string }> = [
@@ -380,7 +386,11 @@ function GeneralTab({ s }: { s: Settings }) {
         <Row label={t("settings.dockShortcut")} hint={t("settings.shortcutHint")}>
           <div className="flex items-center gap-1">
             <button type="button" className="lb-focus rounded-xl bg-[var(--lb-track)] px-2 py-1 text-xs" onKeyDown={record}
-              onClick={e => e.currentTarget.focus()}>{s.dockShortcut || t("settings.recordShortcut")}</button>
+              aria-pressed={recording} onBlur={() => setRecording(false)}
+              style={recording ? { outline: "2px solid var(--lb-accent)" } : undefined}
+              onClick={e => { e.currentTarget.focus(); setError(""); setRecording(!recording); }}>
+              {recording ? t("settings.waitShortcut") : s.dockShortcut || t("settings.recordShortcut")}
+            </button>
             {s.dockShortcut && <button className="lb-focus p-1" aria-label={t("settings.clearShortcut")} onClick={() => bind("")}><X size={14} /></button>}
           </div>
         </Row>

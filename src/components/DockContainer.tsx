@@ -32,7 +32,7 @@ import { LANGUAGES, useI18n } from "../i18n";
 import { pushCapture, useHitRegion } from "../lib/hitRegions";
 import { GLASS_BULGE, MAG_HEADROOM, attachMagnifier } from "../lib/magnify";
 import { patchSettings, useSettings } from "../lib/hooks";
-import { broadcast, ipc, secondaryDock, subscribe } from "../lib/ipc";
+import { broadcast, ipc, subscribe } from "../lib/ipc";
 import { setMiniPlayerSpot } from "../widgets/MediaController";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { clamp } from "../lib/format";
@@ -182,7 +182,7 @@ export function DockContainer() {
   // Mode Clear: no bar surface (and no glass capture), every widget floats in its own capsule.
   const clear = settings?.clearMode ?? false;
   const glassTheme = theme.usesGlassShader && !clear;
-  const glass = glassTheme && !secondaryDock;
+  const glass = glassTheme;
   const music = useAmbientColors(settings?.musicAmbiance ?? false);
   // Cover-art colours while music plays (Ambiance Musique), the chosen glass tint otherwise.
   const ambient = music.length > 0 ? music : (GLASS_TINTS[settings?.glassTint ?? "clear"] ?? GLASS_TINTS.clear);
@@ -217,18 +217,38 @@ export function DockContainer() {
     void ipc.saveLayout(next);
   }, []);
 
+  // Animate the outer layer so the pill's auto-hide transform stays independent.
+  useEffect(() => {
+    if (settings?.monitor !== "active") return;
+    let animation: Animation | undefined;
+    let last = "";
+    const off = getCurrentWindow().onMoved(({ payload }) => {
+      const key = [payload.x, payload.y].join(",");
+      if (key === last) return;
+      last = key;
+      const layer = pillRef.current?.parentElement;
+      if (!layer || getHub().fullscreen || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      animation?.cancel();
+      const shift = { left: "-18px 0", right: "18px 0", top: "0 -18px", bottom: "0 18px" }[position];
+      animation = layer.animate([{ opacity: 0, translate: shift }, { opacity: 1, translate: "0 0" }],
+        { duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" });
+    });
+    return () => { animation?.cancel(); void off.then(stop => stop()); };
+  }, [settings?.monitor, position]);
+
   // ------------------------------------------------------------ liquid glass capture rect
 
   useEffect(() => {
-    if (!glass) return;
+    if (!glass || settings?.showInCapture) return;
     const pill = pillRef.current;
     if (!pill) return;
     const report = () => {
       const dpr = window.devicePixelRatio || 1;
       const r = pill.getBoundingClientRect();
+      const layer = pill.parentElement!.getBoundingClientRect();
       // Nothing is captured while hidden behind a fullscreen app.
       if (getHub().fullscreen) return;
-      void ipc.setGlassRect([r.left * dpr, r.top * dpr, r.width * dpr, r.height * dpr]).catch(() => undefined);
+      void ipc.setGlassRect([(r.left - layer.left) * dpr, (r.top - layer.top) * dpr, r.width * dpr, r.height * dpr]).catch(() => undefined);
     };
     const ro = new ResizeObserver(report);
     ro.observe(pill);
@@ -574,7 +594,7 @@ export function DockContainer() {
         onPointerCancel={finishPointer}
         onContextMenu={onContextMenu}
       >
-        {glass && <LiquidGlassCanvas radius={dockRadius} frost={frost} ambient={ambient} tintFill={music.length > 0 ? 0 : 1} onActiveChange={setGlassActive} />}
+        {glass && <LiquidGlassCanvas stream={settings?.showInCapture} radius={dockRadius} frost={frost} ambient={ambient} tintFill={music.length > 0 ? 0 : 1} onActiveChange={setGlassActive} />}
         {/* Ambiance Musique: diffuse cover-tinted light inside the bar (fades out with no music). */}
         <div aria-hidden className="lb-ambient" />
         <div

@@ -164,9 +164,9 @@ pub fn run() {
             let path = request.uri().path().to_string();
             std::thread::spawn(move || responder.respond(storage::media::response(&path)));
         })
-        .register_asynchronous_uri_scheme_protocol("glass", |_ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("glass", |ctx, request, responder| {
             let panel = request.uri().query().is_some_and(|q| q.split('&').any(|p| p == "panel=1"));
-            responder.respond(graphics::capture_response(panel));
+            responder.respond(graphics::capture_response(ctx.webview_label(), panel));
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
@@ -345,7 +345,7 @@ pub fn run() {
             window_manager::start_hit_testing();
             window_manager::start_fullscreen_watch(handle.clone());
             graphics::start(handle.clone());
-            graphics::configure(&handle, settings.uses_glass_capture(), settings.show_in_capture);
+            graphics::configure(&handle, settings.uses_glass_capture());
             win32::memory::start();
             win32::media_smtc::start(handle.clone());
             win32::audio::start(handle.clone());
